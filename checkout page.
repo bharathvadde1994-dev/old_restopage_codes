@@ -1,0 +1,315 @@
+From 252 line 
+
+<section class="container my-3 panel-section px-0 <?= $mode ?>-section" data-lang="<?=$page_lang?>">
+                                <div class="menuList">
+                                    <table class="table w-100" id="item-menu-table">
+                                        <tbody>
+                                        <?php
+                                            $empty_item = true;
+                                            $total_cart = 0 ;
+                                            $food_tax_list = array();
+                                            $total_coupon_discount_values=[];
+                                            foreach ($cart_item_details as $item_key => $item) {
+                                                if ($item !== null){                                                   
+                                                    $item_name_field = "item_name_" . $page_lang;
+                                                    $item_prices_title_field = "item_prices_title_" . $page_lang;
+                                                    $item_name = $item->$item_name_field == "" ? $item->item_name : $item->$item_name_field;
+                                                    $price_index = $cart_price[ $item_key];
+                                                    $item_price_title =  $item->$item_prices_title_field == "" ? "" : explode(",",$item->$item_prices_title_field)[$price_index];
+                                                    $item_price_title =  ($item->item_prices_title == "") ? "" : ($item_price_title == "" ? explode(",",$item->item_prices_title)[$price_index] : $item_price_title);
+                                                    $item_price = $item->item_prices == "" ? "" :explode(",",$item->item_prices)[$price_index];
+                                                    $item_extra_str = "";
+                                                    $extra_price_value = 0;
+                                                    if ($item->item_food_extra !== "" && $item->item_food_extra !== null ){
+                                                        $item_extra = explode("|",$item->item_food_extra)[$price_index];
+                                                        $item_extra_p = explode("|",$item->item_food_extra)[$price_index];
+                                                        if ($item_extra_p !== "" && $item_extra_p !== null ){
+                                                            $item_extra_p_arr = explode(";",$item_extra_p);
+                                                            $item_extra_arr = array();
+                                                            foreach ($item_extra_p_arr as $ipkey => $ipvalue) {
+                                                                if (isset(explode("->",$ipvalue)[1])){
+                                                                    $item_extra_arr = array_merge($item_extra_arr,explode(",",explode("->",$ipvalue)[1]));
+                                                                }else{
+                                                                    $item_extra_arr = array_merge($item_extra_arr,explode(",",explode("->",$ipvalue)[0]));
+                                                                }
+                                                            }
+                                                            $ex_a_i = 0;
+                                                            foreach ($item_extra_arr as $ekey => $evalue) {
+                                                                if ($evalue !== ""){
+                                                                    $extra_id = explode(":",$evalue)[0];
+                                                                    if (in_array($extra_id,$carts_item_extra_array[$item_key])){
+                                                                        $ex_a_i = $ex_a_i + 1;
+                                                                        if ($ex_a_i > sizeof($carts_item_extra_array[$item_key])-1){
+                                                                            $comma = "";
+                                                                        }else{
+                                                                            $comma = " , ";
+                                                                        }
+                                                                        $extra_food = $this->db->query("select * from tbl_food_extra where extra_id = $extra_id")->row();
+                                                                        $extra_price = $extra_food->food_extra_price;
+                                                                        $extra_name_field = "food_extra_name_" . $page_lang;
+                                                                        $extra_name = $extra_food->$extra_name_field == "" ? $extra_food ->food_extra_name : $extra_food->$extra_name_field;
+                                                                        $item_extra_str .= "<span class='wishlist-food-extra' data-extra-id='".$extra_food->extra_id."'>". $extra_name .$comma ."</span><b class='wishlist-food-extra-price hide-field' data-extra-price = '". $extra_price."'> : " . $extra_price  . "$currentRestCurrencySymbol</b>";
+                                                                        $extra_price_value += floatval($extra_price);
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    $total_price_normal = floatval($item_price) + $extra_price_value;
+                                                    $coupon_amount_value = 0;
+                                                    $is_coupon = 0;
+                                                    $total_price_with_coupon = $total_price_normal;
+                                                    $coupons_discount_values = [];
+                                                    $total_discount_value = [];
+                                                    foreach ($current_coupons as $current_coupon) {
+                                                       
+                                                        if ($current_coupon) {
+
+                                                            $coupon_type = $current_coupon->discount_type;
+                                                            $coupon_name = $current_coupon->name;
+
+                                                            if ($coupon_type == 0 || $coupon_type == 2) {
+                                                                $coupon_amount = $current_coupon->discount_amount / 100;
+                                                                $coupon_amount_value = $total_price_normal *  $coupon_amount;
+                                                            } elseif ($coupon_type == 1 || $coupon_type == 3) {
+                                                                $coupon_amount = $current_coupon->discount_amount;
+                                                                $coupon_amount_value = $coupon_amount;
+                                                                if ($coupon_amount_value < 0) $coupon_amount_value = 0;
+                                                            }
+
+                                                            $coupon_allow_product_array = explode("|", $current_coupon->selectedProductsJson);
+                                                            $coupon_exclude_product_array = explode("|", $current_coupon->excludedProductsJson);
+                                                            $coupon_allow_category_array = explode("|", $current_coupon->selectedCategoriesJson);
+                                                            $coupon_exclude_category_array = explode("|", $current_coupon->excludedCategoriesJson);
+
+                                                            $apply_coupon = false;
+                                                            if ($coupon_allow_product_array[0] == "" && $coupon_allow_category_array[0] == "") {
+                                                                $apply_coupon = true;
+                                                            } if (in_array($item->menu_id, $coupon_allow_product_array)) {
+                                                                $apply_coupon = true;
+                                                            } if (in_array($item->category_id, $coupon_allow_category_array)) {
+                                                                $apply_coupon = true;
+                                                            } if (in_array($item->menu_id, $coupon_exclude_product_array)) {
+                                                                $apply_coupon = false;
+                                                            } if (in_array($item->category_id, $coupon_exclude_category_array)) {
+                                                                $apply_coupon = false;
+                                                            }
+
+                                                            if ($apply_coupon) {
+                                                                if($coupon_amount_value < $total_price_normal)
+                                                                    $coupons_discount_values[$coupon_name] = $coupon_amount_value;
+                                                                else 
+                                                                    $coupons_discount_values[$coupon_name] = $total_price_normal;
+
+                                                                $total_price_with_coupon =$total_price_with_coupon - $coupon_amount_value;
+                                                                if($total_price_with_coupon < 0) $total_price_with_coupon = 0;
+                                                                $is_coupon = 1;
+                                                            }
+                                                        }
+                                                    }
+                                                    $formatted_coupon_strings = [];
+                                                    foreach ($coupons_discount_values as $coupon => $value) {
+                                                        $formatted_coupon_strings[] = $coupon . ':' . number_format($value, 2);
+                                                    }
+                                                    $allowed_item_coupon = implode(', ', $formatted_coupon_strings);
+
+                                                    $total_coupon_discount_values [] = $coupons_discount_values;
+                                                    if (($mode == "Delivery" && ($item->item_show_on == 2 || $item->item_show_on == 3 || $item->item_show_on == 6 || $item->item_show_on == 7 )) || ($mode == "Pickup" && ($item->item_show_on == 4 || $item->item_show_on == 5 || $item->item_show_on == 6 || $item->item_show_on == 7 ))){
+                                                        if (isset($food_tax_list[$item->item_tax_id])){
+                                                            $food_tax_list[$item->item_tax_id] +=  $total_price_with_coupon * intval($cart_qty[ $item_key]);
+                                                        }else{
+                                                            $food_tax_list[$item->item_tax_id] = $total_price_with_coupon * intval($cart_qty[ $item_key]);
+                                                        }
+                                                    }
+                                                    if (($mode == "Delivery" && ($item->item_show_on == 2 || $item->item_show_on == 3 || $item->item_show_on == 6 || $item->item_show_on == 7 )) || ($mode == "Pickup" && ($item->item_show_on == 4 || $item->item_show_on == 5 || $item->item_show_on == 6 || $item->item_show_on == 7 ))){
+                                                        $total_cart += $total_price_with_coupon * intval($cart_qty[ $item_key]);
+                                                        $is_disabled_delivery_class = '';
+                                                        $is_disabled_delivery_btn = '';
+                                                    }else{
+                                                        $is_disabled_delivery_class = 'delivery-disabled';
+                                                        $is_disabled_delivery_btn = 'disabled';
+                                                    }
+                                                    
+                                                ?>  
+                                                    <tr data-id ="<?=$item->menu_id?>" data-base-url = "<?= base_url()?>" data-wish-index = "<?=$item_key?>" class="wish-row wish-row-<?=$item->menu_id?> <?= $is_disabled_delivery_class?>" item-tax-id = "<?= $item->item_tax_id?>">
+                                                        <td class="text-center px-1 d-flex">
+                                                            <span class="qty-field j-font-size-13px"><?= $cart_qty[ $item_key]?></span>
+                                                            <span class="j-font-size-13px ml-1">x</span> 
+                                                        </td>
+                                                        <td class="item-name">
+                                                            <p class="j-font-size-13px mb-2"><?= $item_name?></p>
+                                                            <p style="font-size: 10px;color：gray;" class="mb-0"><?= $item_extra_str?></p>
+                                                            
+                                                        </td>
+                                                        <td class="text-right px-0">
+                                                        <?php if (($mode == "Delivery" && ($item->item_show_on ==2 || $item->item_show_on == 3 || $item->item_show_on == 6 || $item->item_show_on == 7 )) || ($mode == "Pickup" && ($item->item_show_on == 4 || $item->item_show_on == 5 || $item->item_show_on == 6 || $item->item_show_on == 7 ))){
+                                                            ?>
+                                                            <b class="m-0 price-field" data-price-index = "<?=$price_index?>">
+                                                                <span class="text-center j-font-size-13px mr-1" style="max-width: 100px"><?= $item_price_title?></span>
+                                                            </b>
+                                                            <div class="d-flex mt-2 justify-content-end">
+                                                                <span class="badge border qty-plus ml-1">
+                                                                    <i class="fa fa-plus j-font-size-8px"> </i>
+                                                                </span>
+                                                                <span class="badge border qty-minus ml-1">
+                                                                    <i class="fa fa-minus j-font-size-8px"> </i>
+                                                                </span>
+                                                                <span class="allowed_item_coupon hide-field"><?= $allowed_item_coupon?>
+                                                                </span>
+                                                                <?php if($is_coupon == 0){?>
+                                                                <span class="price_value j-font-size-13px" style="width: 50px;"><?= $total_price_normal?></span>
+                                                                <span class="j-font-size-13px"><?= $total_price_normal !== 0 ? " $currentRestCurrencySymbol " : ""?></span>
+                                                            <?php }
+                                                            if($is_coupon == 1){?>
+                                                                <div class = "coupon_price_field ">
+                                                                    <strike> <span class="old_price_value j-font-size-13px " style="width: 50px;"><?= $total_price_normal?></span></strike>
+                                                                    <span class="j-font-size-13px" style="padding-right:5px;"><?= $total_price_normal !== 0 ? " $currentRestCurrencySymbol " : ""?></span>
+                                                                  
+                                                                    <span class="price_value j-font-size-13px text-danger" style="width: 50px;"><?= $total_price_with_coupon?></span>
+                                                                    <span class="j-font-size-13px text-danger"><?= $total_price_with_coupon !== 0 ? " $currentRestCurrencySymbol " : ""?></span>
+
+                                                                 </div>
+                                                                 <?php }
+                                                                 $is_coupon = 0;?>
+                                                                <span class="badge text-success delete-item ml-1">
+                                                                    <i class="fa fa-trash j-font-size-13px"> </i>
+                                                                </span>
+                                                            </div>
+                                                            <?php }else{ ?>
+                                                                <span class="badge">
+                                                                    Only <?= $mode == "Delivery" ? "Pickup" : "Delivery" ?>
+                                                                </span>
+                                                            <?php } ?>
+                                                        </td>
+                                                    </tr>
+                                                    <?php
+                                                    $empty_item = false;
+                                                }
+                                            }
+                                            if (!$empty_item) {?>
+                                                <?php
+                                                if ($total_cart > 0){
+                                                    $tax_cost = 0;
+                                            
+                                                    foreach ( $food_tax_list as $tax_id => $tax_food_value) {
+                                                        if ($tax_id !== 0){
+                                                            $tax = $this->db->where("rest_id",$myRestId)->where("id",$tax_id)->get('tbl_tax_settings')->row();
+                                                            $tax_cost += floatval($tax_food_value)*(1-1/(1 + floatval($tax->tax_percentage)/100));
+                                                           ?>
+                                                            
+                                                            <tr>
+                                                                <td class="align-middle d-md-text-center pl-1" colspan="2"><strong class="j-font-size-13px"><?=$this->lang->line("incl. Tax")?> ( <?=$tax->tax_percentage?>% )</strong> </td>
+                                                                <td class="align-middle text-right px-1"><strong><span class="tax j-font-size-13px normal_tax_price" data-tax_percentage="<?=$tax->tax_percentage?>" tax-type="<?=$tax_id?>" total-tax-value = "<?=$tax_food_value?>"><?= number_format(floatval($tax_food_value)*(1-1/(1 + floatval($tax->tax_percentage)/100)), 2, '.', ' ') ?></span></strong> <?=$currentRestCurrencySymbol?> </td>
+                                                            </tr>
+                                                        <?php }
+                                                    }
+                                                }
+                                                ?>
+                                               
+                                                <?php if ($mode == "Delivery"){ 
+                                                    $delivery_cost_original = $delivery_cost;
+                                                    if ($total_cart >= $min_order_amount_free_delivery){
+                                                        $delivery_cost = 0;
+                                                    } 
+                                                    $delivery_tax_cost = $delivery_cost*$myRestDetail->delivery_tax/100 ; ?>
+                                                <tr>
+                                                    <td class="align-middle d-md-text-center pl-1 j-font-size-13px" colspan="2"><strong class="j-font-size-13px"><?=$this->lang->line("Delivery costs")?></strong> ( incl Tax ) </td>
+                                                    <td class="align-middle text-right px-1"><strong><span class="delivery_price j-font-size-13px" data-delivery_price ="<?=$delivery_cost_original?>"><?= $delivery_cost?></span></strong> <?=$currentRestCurrencySymbol?> </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="align-middle d-md-text-center pl-1" colspan="2"><strong class="j-font-size-13px"><?=$this->lang->line("Delivery Tax")?> ( <?= $myRestDetail->delivery_tax?>% )</strong> </td>
+                                                    <td class="align-middle text-right px-1"><strong><span class="delivery_tax_price j-font-size-13px" data-tax_percentage="<?=$myRestDetail->delivery_tax?>"><?= number_format($delivery_tax_cost,2) ?></span></strong> <?=$currentRestCurrencySymbol?> </td>
+                                                </tr>
+                                                <?php }else{
+                                                    $delivery_tax_cost = 0;
+                                                }
+                                                $coupons_discount_values_all = [];
+                                                $index = 0;
+                                                foreach ($total_coupon_discount_values as $subArray) {
+                                                    foreach ($subArray as $coupon => $value) {
+                                                        $quantity = $cart_qty[$index];
+                                                        $adjustedValue = $quantity * $value;
+                                                        if (!isset($coupons_discount_values_all[$coupon])) {
+                                                            $coupons_discount_values_all[$coupon] = 0;
+                                                        }
+                                                        $coupons_discount_values_all[$coupon] += $adjustedValue;
+                                                    }
+                                                    $index++;
+                                                }
+                                                foreach($fixed_cart_coupons as  $key => $value){
+                                                    $coupons_discount_values_all[$value->name] = $value->discount_amount;
+                                                    $total_cart = $total_cart - $value->discount_amount;
+                                                }
+
+                                                if(!empty($coupons_discount_values_all)){
+                                                    foreach($coupons_discount_values_all as $key =>$value){?>
+                                               <tr>
+                                                    <td class="align-middle d-md-text-center pl-1 j-font-size-13px" colspan="2">
+                                                        <strong class="j-font-size-13px">Discount</strong> (<?= $key ?>)
+                                                    </td>
+                                                    <td class="align-middle text-right px-1">
+                                                        <strong><span class="coupon_discount_price j-font-size-13px discount-amount-<?=$key?>"><?= $value ?></span></strong> <?= $currentRestCurrencySymbol ?>
+                                                        <span class="badge text-success delete-coupon ml-1 <?php echo ($is_auto_coupon == 1)? "hide-field":""; ?>" data-coupon-key="<?= $key ?>">
+                                                            <i class="fa fa-trash j-font-size-13px"></i>
+                                                        </span>
+                                                    </td>
+                                                </tr>
+
+                              
+
+                                             <?php  }
+                                            }?>
+                                                <tr>
+                                                    <td class="fixed_coupon_string hide-field"><?= $fixed_coupon_string?></td>
+                                                    <td class="align-middle d-md-text-center pl-1 j-font-size-13px" colspan="2"><strong class="j-font-size-13px"><?=$this->lang->line("Total")?></strong> ( incl Tax ) </td>
+                                                    <td class="align-middle text-right px-1">
+                                                        <?php 
+                                                            $grand_total_no_discount = number_format($total_cart + $delivery_cost ,2) 
+                                                        ?>
+                                                        <strong><span class="total_price j-font-size-13px"><?= $grand_total_no_discount?></span></strong> <?=$currentRestCurrencySymbol?> 
+                                                    </td>
+                                                </tr>
+                                            <?php } ?>
+                                        </tbody>   
+                                    </table>
+                                </div>
+                                <?php if($empty_item){?>
+                                    <div class="text-center mb-2">
+                                        <img src="<?= base_url('assets/additional_assets/img/').'cart-img.gif' ?>" class="img-fluid" width="100">
+                                        <p class = "wishlist_empty_alert mt-2" >
+                                            <?= $this->lang->line("Add delicious food from the menu and place your order")?>.
+                                        </p>
+                                    </div>
+                                <?php }else{ ?>
+                                    <div class="w-100 text-center"><?= $this->lang->line("Minimum Order")?>  = <b class="minimum-order"><?= $min_order ?></b> <?=$currentRestCurrencySymbol?></div>
+                                <?php }?>
+                                <?php if(!$empty_item){?>
+                                <div class="w-100 <?php echo ($is_auto_coupon == 1)? "hide-field":""; ?> ">
+                                        <p class="mt-5 text-primary">I have a coupon</p>
+                                        <div id="couponContainer">
+                                            <?php 
+                                                $coupon_session = $this->session->userdata("site_coupon");
+                                                if (!empty($coupon_session)) {
+                                                    foreach ($coupon_session as $key => $coupon) { ?>
+                                                        <div class="d-flex w-100" style="justify-content: stretch; margin-bottom:10px;">
+                                                            <input type="text" id="couponfield_<?= $key ?>" name="couponfield_<?= $key ?>" style="font-weight: 600; margin-right: 20px; width:80%;" value="<?= $coupon ?>" placeholder="Your coupon code..." disabled>
+                                                            <button class="btn btn-warning" style="font-weight: 600;" type="button" disabled>
+                                                                <i class="fa fa-plus"></i>
+                                                            </button>
+                                                        </div>
+                                                    <?php }
+                                                }
+                                            ?>
+                                            <div class="d-flex w-100" style="justify-content: stretch; margin-bottom:10px;">
+                                                <input type="text" id="couponfield_new" name="couponfield_new" style="font-weight: 600; margin-right: 20px; width:80%;" placeholder="Your coupon code...">
+                                                <button class="btn btn-warning coupon_enter_btn" style="font-weight: 600;" type="button">
+                                                    <i class="fa fa-plus"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <p class="coupon_error" style="font-weight: 600; color:red;"></p>
+                                   
+                                </div>
+                                <?php }?>
+
+                            </section>
